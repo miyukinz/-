@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <title>Doraemon Crane Game</title>
+    <style>
+        body { background: #e0f2f1; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; margin: 0; font-family: 'Arial', sans-serif; }
+        #game-container { position: relative; width: 400px; height: 500px; background: #fff; border: 10px solid #0091ea; border-radius: 10px; overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,0.2); }
+        /* 景品エリア */
+        #stage { position: absolute; bottom: 0; width: 100%; height: 200px; background: #eee; border-top: 4px solid #ccc; }
+        .hole { position: absolute; left: 0; bottom: 0; width: 100px; height: 60px; background: #333; border-radius: 0 50px 0 0; z-index: 2; }
+        /* アーム */
+        #crane-unit { position: absolute; top: 0; left: 0; width: 60px; height: 60px; z-index: 10; transition: top 0.1s; }
+        #wire { position: absolute; top: -400px; left: 28px; width: 4px; height: 450px; background: #555; }
+        #arm-left, #arm-right { position: absolute; bottom: 0; width: 10px; height: 40px; background: #999; border-radius: 5px; transform-origin: top center; transition: transform 0.3s; }
+        #arm-left { left: 15px; transform: rotate(10deg); }
+        #arm-right { right: 15px; transform: rotate(-10deg); }
+        /* 景品（ドラえもん風） */
+        .prize { position: absolute; width: 50px; height: 50px; background: #2196f3; border-radius: 50%; border: 2px solid #fff; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        .prize::after { content: '🔔'; font-size: 20px; }
+        /* 操作パネル */
+        #controls { margin-top: 20px; display: flex; gap: 10px; }
+        button { width: 100px; height: 60px; font-weight: bold; cursor: pointer; background: #ff5252; color: white; border: none; border-radius: 10px; box-shadow: 0 5px #d32f2f; outline: none; }
+        button:active { box-shadow: 0 2px #d32f2f; transform: translateY(3px); }
+        button:disabled { background: #ccc; box-shadow: none; cursor: default; }
+        #status { margin-top: 10px; font-size: 18px; font-weight: bold; color: #01579b; }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <div id="crane-unit">
+        <div id="wire"></div>
+        <div id="arm-left"></div>
+        <div id="arm-right"></div>
+    </div>
+    <div id="stage">
+        <div class="hole"></div>
+    </div>
+</div>
+
+<div id="controls">
+    <button id="btn-right">① 右へ</button>
+    <button id="btn-up" disabled>② 奥へ</button>
+</div>
+<div id="status">景品を狙ってね！</div>
+
+<script>
+    const crane = document.getElementById('crane-unit');
+    const armL = document.getElementById('arm-left');
+    const armR = document.getElementById('arm-right');
+    const btnRight = document.getElementById('btn-right');
+    const btnUp = document.getElementById('btn-up');
+    const statusText = document.getElementById('status');
+    const stage = document.getElementById('stage');
+
+    let craneX = 10;
+    let craneY = 10;
+    let prizes = [];
+    let state = 'idle'; // idle, moving-x, moving-y, dropping, grabbing, returning
+    let grabbedPrize = null;
+
+    // 景品の初期配置
+    function initPrizes() {
+        for (let i = 0; i < 5; i++) {
+            const p = document.createElement('div');
+            p.className = 'prize';
+            const x = 150 + Math.random() * 200;
+            const y = 30 + Math.random() * 100;
+            p.style.left = x + 'px';
+            p.style.bottom = y + 'px';
+            stage.appendChild(p);
+            prizes.push({ el: p, x: x, y: 500 - (y + 50), grabbed: false });
+        }
+    }
+
+    // 右移動
+    btnRight.onmousedown = () => { if(state === 'idle') state = 'moving-x'; };
+    btnRight.onmouseup = () => { 
+        if(state === 'moving-x') {
+            state = 'idle-y'; 
+            btnRight.disabled = true;
+            btnUp.disabled = false;
+        }
+    };
+
+    // 奥移動
+    btnUp.onmousedown = () => { if(state === 'idle-y') state = 'moving-y'; };
+    btnUp.onmouseup = () => { 
+        if(state === 'moving-y') {
+            state = 'dropping';
+            btnUp.disabled = true;
+            startCatchSequence();
+        }
+    };
+
+    function update() {
+        if (state === 'moving-x' && craneX < 340) craneX += 2;
+        if (state === 'moving-y' && craneY < 150) craneY += 2;
+
+        crane.style.left = craneX + 'px';
